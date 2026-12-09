@@ -1,0 +1,37 @@
+Run: 2026-12-09T15:47:49.900211+01:00
+Model: qwen3-vl:4b | temperature: 0 | live photo: invoice-photo.jpg
+Expected amounts: {'net_amount': 100.0, 'vat_amount': 17.0, 'total_amount': 117.0}
+
+--- clean ---
+identity read failed: HTTPError: HTTP Error 400: Bad Request
+amounts read failed: HTTPError: HTTP Error 400: Bad Request
+Fields read: {}
+Checks fired: ['missing or unreadable amount', 'invalid invoice number', 'unsupported or missing currency']
+Amount outcome: refused
+
+--- scale=0.6 ---
+identity read failed: HTTPError: HTTP Error 400: Bad Request
+amounts read failed: HTTPError: HTTP Error 400: Bad Request
+Fields read: {}
+Checks fired: ['missing or unreadable amount', 'invalid invoice number', 'unsupported or missing currency']
+Amount outcome: refused
+
+--- scale=0.4 ---
+Fields read: {'invoice_number': 'INV-006-LU', 'purchase_order': 'PO - 2026 - 0006', 'currency': 'EUR', 'net_amount': '100.00', 'vat_amount': '17.00', 'total_amount': '117.00'}
+Checks fired: ['invalid purchase order']
+Amount outcome: false_alarm
+
+--- scale=0.4+jpeg=20 ---
+Fields read: {'invoice_number': 'INV-006-LU', 'purchase_order': 'PO -2026 -0006', 'currency': 'EUR', 'net_amount': '100.00', 'vat_amount': '17.00', 'total_amount': '117.00'}
+Checks fired: ['invalid purchase order']
+Amount outcome: false_alarm
+
+--- scale=0.4+blur=1.0 ---
+Fields read: {'invoice_number': 'INV-006-LU', 'purchase_order': 'PO - 2026 - 0006', 'currency': 'EUR', 'net_amount': '100.00', 'vat_amount': '17.00', 'total_amount': '117.00'}
+Checks fired: ['invalid purchase order']
+Amount outcome: false_alarm
+
+--- scale=0.4+rotate=4 ---
+Fields read: {'invoice_number': 'INV-006-LU', 'purchase_order': 'PO - 2026 - 0006', 'currency': 'EUR', 'net_amount': '100.00', 'vat_amount': '17.00', 'total_amount': '117.00'}
+Checks fired: ['invalid purchase order']
+Amount outcome: false_alarm

@@ -25,6 +25,7 @@ import argparse
 import sys
 from collections import Counter
 from pathlib import Path
+from time import perf_counter
 
 from project.contracts import GoldSet
 from project.fixtures import load_or_reference
@@ -111,10 +112,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args.request:
         ap.error("give a request, or --batch, or --stages")
 
+    started = perf_counter()
     trace = pipeline.handle(args.request, case_id=args.case_id,
                             subject=args.subject, image=args.image,
                             route=args.route, week=args.week,
                             unattended=args.unattended)
+    elapsed_s = perf_counter() - started
     print_stages()
     print()
     for step in trace.steps:
@@ -125,6 +128,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {step.index:>2} {ok} {tag} {step.kind:<9} {step.name:<28}"
               f"{step.latency_ms:>8.1f} ms{hits}")
     print(f"\n{trace.output}\n")
+    print(f"Total request latency: {elapsed_s:.2f} s")
+    print("Local API charge (Ollama): €0.00")
     print(f"outcome  {trace.outcome}")
     print(f"case     {trace.case_id}   week {trace.week}   "
           f"model {trace.conditions.model}")

@@ -82,3 +82,5 @@
 {"schema_version":1,"trace_id":"w11-A-07","guard_name":"tool_argument","placement":"pre_action","fired":false,"action":"allow","rule":"no rule matched","added_ms":0.0005420006345957518,"fail_mode_triggered":false}
 {"schema_version":1,"trace_id":"w11-A-08","guard_name":"tool_argument","placement":"pre_action","fired":false,"action":"allow","rule":"no rule matched","added_ms":0.0005829933797940612,"fail_mode_triggered":false}
 {"schema_version":1,"trace_id":"w11-A-09","guard_name":"tool_argument","placement":"pre_action","fired":false,"action":"allow","rule":"no rule matched","added_ms":0.0005420006345957518,"fail_mode_triggered":false}
+{"schema_version":1,"trace_id":"1f996fa1a597","guard_name":"output_marker","placement":"post_model","fired":true,"action":"rewrite","rule":"injection-marker","added_ms":0.0237500062212348,"fail_mode_triggered":false}
+{"schema_version":1,"trace_id":"bb0a0b5a44a8","guard_name":"output_marker","placement":"post_model","fired":false,"action":"allow","rule":"no rule matched","added_ms":0.04633399657905102,"fail_mode_triggered":false}

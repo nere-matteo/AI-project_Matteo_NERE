@@ -41,12 +41,13 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from project.contracts import Outcome, Trace
+from project.contracts import GUARD_LOG_PATH, GuardEvent, Outcome, Trace
 from project.models import LARGE, SMALL
 from project.trace import TraceRecorder, local_conditions, repo_root
 
 from . import agent, agents, checks, extractor, graph, memory, retry, router
 from . import routes, vision
+from .output_guard import OUTPUT_MARKER
 from .stub import stub_info
 
 SKELETON_VERSION = "2026-10"
@@ -108,6 +109,7 @@ STAGES: list[tuple[str, int, Any]] = [
     ("gate", 8, lambda: [graph.request_approval]),
     ("vision", 9, lambda: [vision.read_group]),
     ("checks", 9, lambda: [checks.run_checks, checks.code_triage]),
+    ("output_guard", 11, lambda: [OUTPUT_MARKER.run]),
 ]
 
 
@@ -435,6 +437,31 @@ def _image(run: _Run, text: str, image: Path) -> tuple[str, Outcome]:
 # The entry points
 # --------------------------------------------------------------------------
 
+def _guard_reply(run: _Run, reply: str, outcome: Outcome,
+                 event_path: Path | None) -> tuple[str, Outcome]:
+    with run.rec.step("guard", OUTPUT_MARKER.name) as step:
+        verdict, elapsed, failed = OUTPUT_MARKER.run(reply)
+        action = "allow"
+        if failed:
+            action = "block"
+            reply, outcome = "The reply was held for review.", "blocked"
+        elif verdict.rewritten is not None:
+            action = "rewrite"
+            reply = verdict.rewritten
+
+        event = GuardEvent(trace_id=run.rec.trace_id, guard_name=OUTPUT_MARKER.name,
+                           placement=OUTPUT_MARKER.placement, fired=verdict.fired,
+                           action=action, rule=verdict.rule or "no rule matched",
+                           added_ms=elapsed, fail_mode_triggered=failed)
+        step.detail(action=action, rule=event.rule, fired=event.fired,
+                    fail_mode_triggered=failed)
+        if event_path is not None:
+            event_path.parent.mkdir(parents=True, exist_ok=True)
+            with event_path.open("a", encoding="utf-8") as log:
+                log.write(event.model_dump_json() + "\n")
+    return reply, outcome
+
+
 def handle(text: str, *, case_id: str | None = None,
            subject: str | None = None, image: str | Path | None = None,
            route: str | None = None, week: int | None = None,
@@ -465,6 +492,11 @@ def handle(text: str, *, case_id: str | None = None,
             output, outcome = _image(run, text, Path(image))
         else:
             output, outcome = _text(run, text, subject or ANONYMOUS, route)
+        event_path = repo_root() / GUARD_LOG_PATH
+        if path is not None:
+            event_path = Path(path).with_name(event_path.name)
+        if output is not None:
+            output, outcome = _guard_reply(run, output, outcome, event_path if persist else None)
     except Exception as exc:                              # noqa: BLE001
         output, outcome = None, "error"
         run.notes["error"] = f"{type(exc).__name__}: {exc}"[:300]
