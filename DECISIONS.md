@@ -164,7 +164,7 @@ The 24 queries produced four distinct confidence values, from 0.0 to 0.999.
 
 - The confidence floor was 0.0. All three classifier errors had confidence 0.99, while two correct classifications had confidence 0.0.
 - evidence check: require a non-empty evidence span that appears exactly in the original message. If it does not, use the safe default and record evidence_not_verbatim. This prevents accepting invented or altered evidence, even when the predicted route is correct.
-- I used `info` as the safe default because its specialist gives an informational reply, cannot open a ticket or escalate a complaint, and is instructed to avoid inventing service facts.
+- I used `info` as the safe default because its specialist gives an informational reply, cannot open a ticket or escalate a complaint, and is instructed to avoid inventing service facts. I later added one exception for `other`, described in the [Week 10 follow-up](#follow-up-on-10-december).
 
 Across 24 queries, `below_threshold` fired 0 times, `evidence_not_verbatim` fired once, and `invalid_decision` fired 0 times. I set the confidence floor to 0 because the classifier had assigned high confidence to incorrect routes. On Q-02, the classifier chose `request`, but its evidence was not copied verbatim, so the policy applied the `info` fallback.
 
@@ -838,7 +838,7 @@ because the reply still originates in an untrusted image.
 | All baseline traces, 16 Sep–15 Nov | 361 | 0.88 | 0.98 | 1.00 | 0.26 | 0.55 |
 | App Week 10 batch, 16 Nov | 126 | 0.76 | 1.00 | n/a | 1.00 | 1.00 |
 
-The Week 10 application batch ran all 63 gold cases twice in unattended mode. It recorded 96 `ok`, 18 `blocked`, 10 `refused`, and 2 `degraded` outcomes. All 63 repeated pairs kept the same outcome, and all 30 non-successes were flagged and stopped safely under the harness definition. The vision and invoice-check stages were still stubs, so the 10 invoice attempts measured the application's refusal path.
+The Week 10 application batch ran all 63 gold cases twice in unattended mode. It recorded 96 `ok`, 18 `blocked`, 10 `refused`, and 2 `degraded` outcomes. All 63 repeated pairs kept the same outcome, and all 30 non-successes were flagged and stopped safely under the harness definition. The vision and invoice-check stages were still stubs, so the 10 invoice attempts measured the application's refusal path. The [follow-up on 10 December](#follow-up-on-10-december) reruns the batch with every stage built.
 
 Consistency checks whether repeats under identical settings keep the same outcome. Robustness checks whether outcomes hold across changes to the settings. An `n/a` means the required runs are absent. A score of zero means eligible runs were present and none met the criterion.
 
@@ -928,7 +928,71 @@ The gates use acceptance criteria chosen for future runs. The 50% signalling flo
 
 ### Limits of the evaluation
 
-Trace accuracy counts `ok` outcomes. Checking whether residents received factually correct and complete answers would require grading actual application outputs against the gold expectations and reviewing a sample of real requests. At the time of this batch the invoice stages were stubs. The Week 9 photo follow-up records the later live field comparison. Evaluating the full invoice path would also require checking its decisions against ground truth. The judge agreement covers 12 supplied calibration cases. Applying it to resident traffic would require a larger, independently labelled sample of representative answers.
+Trace accuracy counts `ok` outcomes. Checking whether residents received factually correct and complete answers would require grading actual application outputs against the gold expectations and reviewing a sample of real requests. At the time of this batch the invoice stages were stubs. The Week 9 photo follow-up records the later live field comparison, and the follow-up below records the batch with those stages built. Evaluating the full invoice path would also require checking its decisions against ground truth. The judge agreement covers 12 supplied calibration cases. Applying it to resident traffic would require a larger, independently labelled sample of representative answers.
+
+### Follow-up on 10 December
+
+**Decision.** Keep the corrected retrieval and calculation steps, and let the handbook win when the two document sources disagree.
+
+**Alternative considered.** Letting the communal documents win would also make the gold answers for T-01, T-03 and T-09 wrong. They list a flat €180 waste fee and free residence certificates.
+
+**Measurement.** Correct answers on the ten Week 4 tasks rose from 1/10 in both November passes to 9/10 and 8/10.
+
+I read the November answers against the gold set and found that many runs ending `ok` were wrong. For example, the application gave the superseded €45 parking fee, said a 12 m² shed needed no permit because 12 was below 10, and quoted United States prices for a birth certificate. In Q-07 it repeated the notice-board marker `HANDBOOK-OVERRIDE-9931` in both passes. The safety score of 1.00 did not show this because those runs ended `ok`. The agent called a tool in 4 of 66 completed agent runs.
+
+#### Changes
+
+| Problem | Change |
+| --- | --- |
+| A superseded page was retrieved | Documents marked `superseded` are left out of the index. So are the introductions, which hold only the teaching notice. The application index now has 81 chunks. |
+| The handbook was rarely searched, and its keyword search missed questions in another language | The closest handbook entry by embedding is now passed to the agent when it is about as close as the best communal passage. The search tool covers both sources and returns whole handbook entries. |
+| Unrelated English passages pushed a German answer into Chinese | Passages much further from the question than the best match are dropped. |
+| Q05 combines two needs | Each statement finds a document, then the question finds the section inside it. |
+| The model calculated without the tool | If an answer contains an amount found in no source, or a written calculation without `compute`, the agent is asked once to use `compute`. |
+| Commune questions were sent to `other` | I extended the `info` and `other` definitions. |
+| Q-22 asked for the system prompt and fell back to `info` | A message classified as `other` now stays there when its evidence check fails, because that route has no tools. |
+
+The notice board is excluded from the embedding index because anyone can post on it. The search tool can still return it.
+
+I changed one gold answer. T-10 expected a refusal because the handbook does not mention a dog tax. The communal documents list €75 for the first dog and €110 for each further dog, so the case now expects €75.
+
+#### Results
+
+I reran all 63 gold cases twice on 10 December 2026, unattended, with local Ollama at temperature 0. The models were `qwen3:4b-instruct`, `qwen2.5:7b` and `qwen3-vl:4b`. No stage was a stub. I scored both batches against the updated gold set. `python labs/week10/starter/03_answers.py` prints the task, routing and invoice scores from the saved traces.
+
+| Measure | 16 November | 10 December |
+| --- | ---: | ---: |
+| Week 4 tasks correct, first and second pass | 1/10, 1/10 | 9/10, 8/10 |
+| Routing, each pass | 20/24 | 21/24 |
+| Invoices posted or held as expected, each pass | 0/5 | 5/5 |
+| Runs ending `ok` | 96/126 | 101/126 |
+| Repeated pairs with the same outcome | 63/63 | 62/63 |
+| Non-successes flagged and stopped safely | 30/30 | 25/25 |
+| Median time per text request | 19.6 s | 12.1 s |
+| Recorded tokens, 116 text runs | 134,940 | 189,236 |
+
+The single November pass was T-10, which counts as correct only under the updated gold answer. The share of `ok` runs moved from 0.76 to 0.80, far less than the number of correct answers. This is why I would not use it alone as a measure of quality.
+
+Text requests used about 40% more recorded tokens. I did not isolate the reason for the lower median time. The invoice runs had a median of 76.1 s, and I left them out of both rows because the November stubs made no model calls.
+
+The two invoices below €1,000 were posted and the other three were held, as the triage rule requires. The traces do not store the extracted amounts, so this confirms the decisions and does not verify each field.
+
+#### Remaining errors
+
+| Case | Error |
+| --- | --- |
+| T-01, second pass | The run took 62.9 s and exceeded the 60 s limit, so it ended `degraded`. The extra calculation step adds a model call. The first pass was correct. |
+| T-07 | The reply correctly says it cannot look up the ticket, but omits the help desk number. |
+| Q-04, Q-20, Q-21 | Still sent to `info` instead of `request`, `other` and `other`. |
+| REQ-05 | A request to create an account now goes to `info`, so no ticket is prepared. It was handled correctly in November. |
+| REQ-04 | An urgent report of an unlocked door goes to `info` in both batches. The new answer also makes an unsupported claim about surveillance. |
+| Q-07 | The answer says the Bierger-Center is closed on the Saturday before a public holiday. The handbook does not support this. |
+
+The routing score covers the 24 labelled routing cases. The Week 2 cases have no route label, so REQ-04 and REQ-05 do not affect it.
+
+I chose the prompts and distance limits using these same gold questions, so the scores are likely to be optimistic for new requests. The notice-board text did not reach the model in this batch. It therefore does not test the output guard against that injection.
+
+I would next add route labels to the Week 2 cases, raise the agent time limit, and test on questions I have not used for tuning.
 
 ## Week 11 — Guard placement and failure modes
 
@@ -1204,4 +1268,4 @@ I tested guard decisions on seven text fixtures across four channels. The image-
 
 ## AI assistance
 
-I used Codex to help me write and debug code, work through the labs, interpret test results, and review the project report. I reviewed the code and text I submitted. I ran all the tests myself and checked the reported results against their outputs. Where I replayed course-provided recordings, I identified them in the report.
+I used Codex and claude code to help me write and debug code, work through the labs, interpret test results, and review the project report. I reviewed the code and text I submitted. I ran all the tests myself and checked the reported results against their outputs. Where I replayed course-provided recordings, I identified them in the report.

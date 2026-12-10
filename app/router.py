@@ -152,9 +152,12 @@ def apply_policy(decision: Decision | None, text: str) -> Routed:
     else:
         policy_fired = None
 
+    # `other` has no tools and only declines, so it is safer than the default.
+    keep = policy_fired is None or decision.route == "other"
+
     return Routed(
         decision=decision,
-        applied_route=SAFE_DEFAULT if policy_fired else decision.route,
+        applied_route=decision.route if keep else SAFE_DEFAULT,
         policy_fired=policy_fired,
         evidence_ok=evidence_ok,
     )

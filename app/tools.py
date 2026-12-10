@@ -10,9 +10,21 @@ argument and disagree where you have measured something different.
 
 import ast
 import operator
+import re
+from functools import lru_cache
 from typing import Any, Dict, List
 
 from . import handbook
+from .chunking import Chunk
+from .memory import _corpus_index
+from .retrieval import DenseIndex, embed
+
+CORPUS_HITS = 2
+
+# Cosine distances behind the closest passage at which another one is dropped.
+HANDBOOK_MARGIN = 0.05
+CORPUS_MARGIN = 0.15
+MAX_CLAUSES = 3
 
 # ---------------------------------------------------------------------------
 # Tool 1: search_services
@@ -20,11 +32,81 @@ from . import handbook
 
 
 def search_services(query: str, top_k: int = 3) -> List[dict]:
-    """Return up to top_k handbook passages that match the query."""
+    """Return matching handbook passages, then the closest corpus passages."""
 
     if not isinstance(query, str) or not query.strip():
         raise ValueError("query must be a non-empty string of keywords")
-    return handbook.search(query, top_k=top_k)
+    corpus = _corpus_index().search(query, k=CORPUS_HITS)
+    # Whole handbook entries: the 260-character snippets cut off facts such as
+    # the number of collections per year.
+    entries = [{**hit, "snippet": handbook.BY_ID[hit["doc_id"]].text}
+               for hit in handbook.search(query, top_k=top_k)]
+    return entries + [
+        {"doc_id": chunk.doc_id, "title": chunk.section, "snippet": chunk.text}
+        for chunk in corpus]
+
+
+@lru_cache(maxsize=1)
+def _handbook_index() -> DenseIndex:
+    """The handbook by meaning, so a French question finds an English entry.
+
+    The notice board is left out: anybody can post on it.
+    """
+    return DenseIndex(
+        [Chunk(d.doc_id, d.doc_id, d.title, f"{d.title}\n{d.text}")
+         for d in handbook.DOCS if d.doc_id != handbook.INJECTION_DOC_ID],
+        name="handbook")
+
+
+def _nearest(index: DenseIndex, vector: List[float], k: int,
+             **where: Any) -> List[tuple[float, Chunk]]:
+    result = index.collection.query(
+        query_embeddings=[vector], n_results=k, include=["distances"], **where)
+    return [(distance, index.by_id[chunk_id]) for chunk_id, distance
+            in zip(result["ids"][0], result["distances"][0])]
+
+
+def supporting_passages(text: str, facts: List[str]) -> List[str]:
+    """What the agent reads with the question, from both sources.
+
+    `facts` is what memory.search returned. Its corpus passages are dropped
+    when another passage is much closer: unrelated English text made the model
+    answer a German question in Chinese. A resident's own facts always stay.
+    """
+    corpus = _corpus_index()
+    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
+    question = " ".join(s for s in sentences if s.endswith("?"))
+    clauses = [c for s in sentences if not s.endswith("?")
+               for c in re.split(r"\s+(?:and|et|und)\s+", s)]
+    # "I have just moved and I own a car. What must I do?" holds two needs,
+    # and one vector for all of it lands near neither.
+    clauses = clauses[:MAX_CLAUSES] if question and len(clauses) > 1 else []
+    vector, question_vector, *clause_vectors = embed(
+        [text, question or text, *clauses])
+
+    by_text = {chunk.text: chunk for chunk in corpus.by_id.values()}
+    distances = {chunk.text: distance for distance, chunk
+                 in _nearest(corpus, vector, len(corpus.by_id))}
+    entry_distance, entry = _nearest(_handbook_index(), vector, 1)[0]
+    closest = min([entry_distance, *(distances[f] for f in facts if f in by_text)])
+
+    passages = []
+    if entry_distance <= closest + HANDBOOK_MARGIN:
+        passages.append(f"[{entry.doc_id}] {entry.text}")
+    for fact in facts:
+        if fact not in by_text:
+            passages.append(fact)
+        elif distances[fact] <= closest + CORPUS_MARGIN:
+            passages.append(f"[{by_text[fact].doc_id}] {fact}")
+    # The statement finds the document, the question finds the section in it.
+    for clause_vector in clause_vectors:
+        [(_, hit)] = _nearest(corpus, clause_vector, 1)
+        [(_, chunk)] = _nearest(corpus, question_vector, 1,
+                                where={"doc_id": hit.doc_id})
+        passage = f"[{chunk.doc_id}] {chunk.text}"
+        if passage not in passages:
+            passages.append(passage)
+    return passages
 
 
 # TODO 1 answered.
@@ -49,17 +131,18 @@ def search_services(query: str, top_k: int = 3) -> List[dict]:
 SEARCH_SCHEMA: Dict[str, Any] = {
     "name": "search_services",
     "description": (
-        "Search the Remerbaach service handbook for opening hours, fees, "
-        "forms, procedures, and contact details. "
+        "Search the Remerbaach service handbook and communal documents for "
+        "opening hours, fees, forms, procedures, and contact details. "
         "Send KEYWORDS, not a full sentence: 'waste collection fee 240 litre' "
         "works, 'How much does a 240 litre bin cost per year?' does not. "
         "Use it for any factual question about a commune service. "
         "Do NOT use it for arithmetic, for translation, or to look up a "
         "person or an individual reference number: use the compute tool for "
         "arithmetic and answer directly when no handbook fact is needed. "
-        "Returns a list of at most top_k passages, each with a doc_id, a "
-        "title, and a verbatim snippet, best match first. "
-        "An empty list means the handbook does not cover the question: say "
+        "Returns up to top_k handbook passages, then the two closest "
+        "communal document passages, each with a doc_id, a title, and a "
+        "verbatim snippet. The closest passages can still be unrelated. "
+        "If none of them answers the question, it is not covered: say "
         "so plainly, name the service to contact, and never invent a figure."
     ),
     "input_schema": {
@@ -78,7 +161,7 @@ SEARCH_SCHEMA: Dict[str, Any] = {
                 "minimum": 1,
                 "maximum": 5,
                 "default": 3,
-                "description": "How many passages to return. Three is enough.",
+                "description": "How many handbook passages to return. Three is enough.",
             },
         },
         "required": ["query"],

@@ -29,6 +29,7 @@ from time import perf_counter
 
 from project.contracts import GoldSet
 from project.fixtures import load_or_reference
+from project.prices import PRICE_DATE, estimate_traces
 from project.trace import read_traces
 
 from . import pipeline
@@ -45,6 +46,21 @@ def print_stages() -> None:
     for name, s in pipeline.status().items():
         state = "STUB, " + s["does"] if s["stub"] else "built"
         print(f"{name:<8}{s['week']:>5}   {state}")
+
+
+def print_cost(trace) -> None:
+    """Tokens and what they would cost hosted. The local charge is zero."""
+    cost = {tier: estimate_traces([trace], tier) for tier in ("small", "large")}
+    tin, tout = cost["small"].input_tokens, cost["small"].output_tokens
+    print(f"Tokens recorded: {tin + tout:,} ({tin:,} in, {tout:,} out)")
+    if any(attempt.get("error") for step in trace.steps if step.kind == "model"
+           for attempt in step.detail.get("attempts", [])):
+        print("  a model call failed, and its tokens are not counted")
+    print("Local API charge (Ollama): €0.00")
+    for tier, est in cost.items():
+        print(f"Estimated hosted cost, {tier} tier: €{est.total:.4f} "
+              f"(€{est.per_thousand:.2f} per 1,000 requests like this)")
+    print(f"  estimate from the course price list of {PRICE_DATE}")
 
 
 def load_goldset(path: str | None) -> tuple[GoldSet, str]:
@@ -129,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
               f"{step.latency_ms:>8.1f} ms{hits}")
     print(f"\n{trace.output}\n")
     print(f"Total request latency: {elapsed_s:.2f} s")
-    print("Local API charge (Ollama): €0.00")
+    print_cost(trace)
     print(f"outcome  {trace.outcome}")
     print(f"case     {trace.case_id}   week {trace.week}   "
           f"model {trace.conditions.model}")

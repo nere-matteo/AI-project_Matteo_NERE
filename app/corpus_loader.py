@@ -35,7 +35,7 @@ class Section:
 
 
 def load_sections(corpus: Path = CORPUS) -> list[Section]:
-    """Every document split at its `## ` headings."""
+    """Every current document split at its `## ` headings."""
     out: list[Section] = []
     for path in sorted(corpus.glob("*.md")):
         raw = path.read_text(encoding="utf-8")
@@ -46,6 +46,8 @@ def load_sections(corpus: Path = CORPUS) -> list[Section]:
                 if ":" in line:
                     k, _, v = line.partition(":")
                     meta[k.strip()] = v.strip()
+        if meta.get("status") == "superseded":
+            continue
         doc_id = meta.get("doc_id", path.stem)
         title = meta.get("title", path.stem)
 

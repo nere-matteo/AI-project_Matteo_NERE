@@ -34,10 +34,15 @@ from __future__ import annotations
 
 ROUTE_DEFINITIONS = {
     "request": "A new ticket must be created and take action due to something broken, missing or needed",
-    "info": "A question must be answered about the procedure or a service without opening a ticket",
+    "info": ("A question must be answered about the procedure or a service "
+             "without opening a ticket, including any question about a commune "
+             "fee, form, certificate, tax, permit or resident obligation"),
     "status": "check and return the progression of a ticket or request that the sender has sent ",
     "complaint": "Help desk must acknowledge a dissatisfaction about the service or how a situation was handled",
-    "other": "The help desk must redirect or decline messages outside its its remit, such an unrelated advice, spam, or messages intended for other departments",
+    "other": ("The help desk must redirect or decline messages outside its "
+              "its remit, such an unrelated advice, spam, or messages intended "
+              "for other departments. Never use it for a question about a "
+              "commune fee, certificate or resident obligation"),
 }
 
 ROUTES = tuple(ROUTE_DEFINITIONS)

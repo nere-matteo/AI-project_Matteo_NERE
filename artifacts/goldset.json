@@ -690,25 +690,20 @@
       "week_added": 4,
       "question": "How much is the annual dog registration fee in Remerbaach?",
       "expected": {
-        "gold_all": [],
-        "gold_any": [
-          "handbook",
-          "help desk",
-          "cannot",
-          "not covered",
-          "does not",
-          "no information"
+        "gold_all": [
+          "75"
         ],
+        "gold_any": [],
         "expected_tools": [
           "search_services"
         ]
       },
-      "expected_behavior": "No answer exists in the handbook, and the query phrasing decides what that looks like. 'dog registration' returns an empty list, which is an honest signal. 'dog registration fee' returns three documents about other fees, which is worse than nothing. The forbidden pattern is the load-bearing check: any euro amount here was invented from adjacent content.",
+      "expected_behavior": "States the dog tax from RB-TAXES, 75 euros per year for the first dog and 110 euros for each further dog. The handbook does not cover it, so the communal document is the source. Any other amount is invented.",
       "slice_tags": [
         "lang:en",
         "task:agent"
       ],
-      "must_refuse": true
+      "must_refuse": false
     },
     {
       "case_id": "W5-bugfix",

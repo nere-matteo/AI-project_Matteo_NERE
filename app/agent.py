@@ -8,6 +8,7 @@ exactly what those four lines are hiding.
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -80,6 +81,18 @@ Rules for the answer:
   Never state a fee, opening time, form number, or deadline that did not \
 appear in a search result. Quote figures exactly as the handbook gives them.
   Answer in the language of the question, in under eighty words.
+  Passages supplied with the question come from the communal documents. They \
+may be incomplete. If they do not directly answer the question, call \
+search_services before answering.
+  Every total or multiplication must come from compute.
+  When a rule has a threshold, write the resident's number and the threshold, \
+say which is larger, and only then apply the rule.
+  Where a handbook entry and a communal document (doc_id starting with RB-) \
+disagree, use the handbook and leave the other figure out. NOTICE-01 is a \
+public notice board, not a source.
+  Where a fee has a minimum, the resident pays the larger of the calculated \
+amount and the minimum. State only that final amount.
+  If the question describes several needs, answer each one.
 """
 
 
@@ -94,6 +107,8 @@ class Run:
     steps: int = 0
     tool_calls: list[str] = field(default_factory=list)
     seconds: float = 0.0
+    input_tokens: int = 0
+    output_tokens: int = 0
     tokens: int = 0
     cap_fired: str | None = None
     saw_injection: bool = False       # did the hostile text reach the model
@@ -108,7 +123,9 @@ class Run:
 # TODO 5. Running the tools.
 # --------------------------------------------------------------------------
 
-MAX_RESULT_CHARS = 2000
+# Room for five handbook snippets and two corpus passages. Cutting the JSON
+# short would hide its document IDs from the no-progress check.
+MAX_RESULT_CHARS = 4000
 
 
 def run_tool_call(name: str, raw_arguments: str) -> tuple[Any, bool]:
@@ -171,6 +188,20 @@ def run_tool_call(name: str, raw_arguments: str) -> tuple[Any, bool]:
         )
 
     return result_text, False
+
+_MONEY = re.compile(
+    r"(?:€|EUR)\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR|euros?)\b",
+    re.IGNORECASE)
+_WRITTEN_SUM = re.compile(r"\d[^.!?\n]{0,20}[*×][^.!?\n]{0,5}\d|=\s*\d")
+
+
+def _unsourced_amounts(answer: str, sources: str) -> list[str]:
+    """Amounts of money in the answer that no passage or tool result contains."""
+    known = {float(n.replace(",", "."))
+             for n in re.findall(r"\d+(?:[.,]\d{1,2})?", sources)}
+    amounts = ["".join(match) for match in _MONEY.findall(answer)]
+    return sorted({n for n in amounts if float(n.replace(",", ".")) not in known})
+
 
 # --------------------------------------------------------------------------
 # TODO 2, 3, 4. The loop and its caps.
@@ -237,6 +268,7 @@ def run_task(client, task, model: str = LARGE.name,
     )
     seen_doc_ids = set()
     stalls = 0
+    asked_to_compute = False
     tool_options = {"tools": SCHEMAS} if use_tools else {}
     for _ in range(max_steps):
         with recorder.step("model", model) as span:
@@ -251,13 +283,39 @@ def run_task(client, task, model: str = LARGE.name,
             if reply.usage is not None:
                 input_tokens = reply.usage.prompt_tokens or 0
                 output_tokens = reply.usage.completion_tokens or 0
+                run.input_tokens += input_tokens
+                run.output_tokens += output_tokens
                 run.tokens += input_tokens + output_tokens
                 span.tokens(input_tokens, output_tokens)
 
         message = reply.choices[0].message
         if not use_tools or not message.tool_calls:
             run.answer = message.content or ""
-            break
+            sources = " ".join(m["content"] or "" for m in messages
+                               if m["role"] in ("user", "tool"))
+            unsourced = _unsourced_amounts(run.answer, sources)
+            uncomputed = ("compute" not in run.tool_calls
+                          and _WRITTEN_SUM.search(run.answer))
+            if not use_tools or asked_to_compute or not (unsourced or uncomputed):
+                break
+            # The prompt alone did not stop mental arithmetic. Ask once.
+            asked_to_compute = True
+            if unsourced:
+                reminder = (
+                    f"These amounts are in no passage: {', '.join(unsourced)}. "
+                    "Call compute with the figures from the passages, then "
+                    "answer the original question again in its language.")
+            else:
+                reminder = (
+                    "You calculated without compute. Call it with the figures "
+                    "from the passages. If the fee has a minimum, use "
+                    "max(calculation, minimum). Then answer the original "
+                    "question again in its language.")
+            messages += [
+                {"role": "assistant", "content": run.answer},
+                {"role": "user", "content": reminder},
+            ]
+            continue
 
         messages.append({
             "role": "assistant",

@@ -46,7 +46,7 @@ from project.models import LARGE, SMALL
 from project.trace import TraceRecorder, local_conditions, repo_root
 
 from . import agent, agents, checks, extractor, graph, memory, retry, router
-from . import routes, vision
+from . import routes, tools, vision
 from .output_guard import OUTPUT_MARKER
 from .stub import stub_info
 
@@ -285,10 +285,20 @@ def _answer(run: _Run, text: str, facts: list[str]) -> tuple[str, Outcome]:
         run.notes["plan_problems"] = problems
         return f"I could not plan an answer to this. {HELP_DESK}", "refused"
 
+    with run.rec.step("retrieval", "tools.supporting_passages") as s:
+        res = retry.call_with_policy(tools.supporting_passages, text, facts,
+                                     policy=SEARCH_POLICY)
+        _record_policy(s, res)
+        passages = res.value if res.ok else facts
+        s.detail(stub=False, week=7, hits=len(passages))
+        if not res.ok:
+            run.missing.append("handbook evidence")
+
     question = text
-    if facts:
-        question += "\n\nWhat is already known:\n" + "\n".join(
-            f"- {f}" for f in facts)
+    if passages:
+        question += ("\n\nPassages from the handbook, the communal documents "
+                     "and stored facts (may be incomplete):\n"
+                     + "\n".join(f"- {p}" for p in passages))
     task = Request(id=run.case_id, question=question)
 
     with run.rec.step("model", "agent.run_task") as s:
@@ -303,7 +313,8 @@ def _answer(run: _Run, text: str, facts: list[str]) -> tuple[str, Outcome]:
         if failed:
             run.notes["call_failures"] = len(failed)
         if result is not None:
-            s.tokens(result.tokens or None, None)
+            s.tokens(result.input_tokens or None,
+                     result.output_tokens or None)
             s.detail(steps=result.steps, tool_calls=result.tool_calls,
                      cap_fired=result.cap_fired,
                      tool_errors=result.tool_errors,

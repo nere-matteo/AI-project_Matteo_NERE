@@ -37,7 +37,9 @@ CHUNK_OVERLAP = 80
 @lru_cache(maxsize=1)
 def _corpus_index() -> DenseIndex:
     """Build the corpus index once per process, on the first search."""
-    chunks = load_chunks(size=CHUNK_SIZE, overlap=CHUNK_OVERLAP)
+    # Every intro holds only the "synthetic teaching material" notice.
+    chunks = [c for c in load_chunks(size=CHUNK_SIZE, overlap=CHUNK_OVERLAP)
+              if c.section != "(intro)"]
     return DenseIndex(chunks, name=f"corpus_s{CHUNK_SIZE}_o{CHUNK_OVERLAP}")
 
 
