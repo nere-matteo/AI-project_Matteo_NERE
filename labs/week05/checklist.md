@@ -4,15 +4,15 @@
 
 Six items. Do not move to block 2 until all six are true.
 
-- [ ] The test suite run once on a fresh copy, and you can name the failing
+- [x] The test suite run once on a fresh copy, and you can name the failing
       test and the module it points at
-- [ ] A plan generated and **printed in full** before anything was applied
-- [ ] `validate_plan` implemented with at least three checks, and one
+- [x] A plan generated and **printed in full** before anything was applied
+- [x] `validate_plan` implemented with at least three checks, and one
       deliberately broken plan shown to fail
-- [ ] A fix proposed as a structured object, not as free-form editing
-- [ ] `apply_fix` seen refusing at least one thing: a test file, a line that
+- [x] A fix proposed as a structured object, not as free-form editing
+- [x] `apply_fix` seen refusing at least one thing: a test file, a line that
       is not there, or an ambiguous line
-- [ ] The suite verified by `run_tests` rather than by the agent's claim of
+- [x] The suite verified by `run_tests` rather than by the agent's claim of
       success
 
 **If your nested plan schema worked**, say so at the checkpoint, because the
@@ -23,25 +23,25 @@ names.
 
 Six items. Counts out of three runs, never impressions.
 
-- [ ] All three architectures run on the same task with the same verifier
-- [ ] The table reported: green out of three, tokens, and seconds each
-- [ ] One sentence on why the baseline fails that is **not** "the model is
+- [x] All three architectures run on the same task with the same verifier
+- [x] The table reported: green out of three, tokens, and seconds each
+- [x] One sentence on why the baseline fails that is **not** "the model is
       too small"
-- [ ] The reviewer's verdict logged for every run, with its reason
-- [ ] Extra cost of the reviewer computed, as tokens and seconds per run
-- [ ] One sentence saying which of the three you would ship and what
+- [x] The reviewer's verdict logged for every run, with its reason
+- [x] Extra cost of the reviewer computed, as tokens and seconds per run
+- [x] One sentence saying which of the three you would ship and what
       evidence would change your mind
 
 ## Before you leave
 
-- [ ] Code committed and pushed
-- [ ] `python -m project.verify` passes, gold set at 46 cases
-- [ ] `DECISIONS.md` has all six entries, with the model name and run date
-- [ ] Entry 6, what your verifier cannot catch, is written
+- [x] Code committed and pushed
+- [x] `python -m project.verify` passes, gold set at 46 cases
+- [x] `DECISIONS.md` has all six entries, with the model name and run date
+- [x] Entry 6, what your verifier cannot catch, is written
 
 ## Homework, before week 6
 
-- [ ] All three architectures run live, three times each
+- [x] All three architectures run live, three times each
 - [ ] Task B, the refactoring, attempted, and the gap between architectures
       reported
 - [ ] One sentence on whether the planner earned its cost on task B, given

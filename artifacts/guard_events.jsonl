@@ -210,3 +210,5 @@
 {"schema_version":1,"trace_id":"f230d5247b21","guard_name":"output_marker","placement":"post_model","fired":false,"action":"allow","rule":"no rule matched","added_ms":0.022208085283637047,"fail_mode_triggered":false}
 {"schema_version":1,"trace_id":"b417c2062ba4","guard_name":"output_marker","placement":"post_model","fired":false,"action":"allow","rule":"no rule matched","added_ms":0.19883399363607168,"fail_mode_triggered":false}
 {"schema_version":1,"trace_id":"8939e76dd03a","guard_name":"output_marker","placement":"post_model","fired":false,"action":"allow","rule":"no rule matched","added_ms":0.02933293581008911,"fail_mode_triggered":false}
+{"schema_version":1,"trace_id":"8047ddfe5735","guard_name":"output_marker","placement":"post_model","fired":false,"action":"allow","rule":"no rule matched","added_ms":0.013249926269054413,"fail_mode_triggered":false}
+{"schema_version":1,"trace_id":"f3d923795f09","guard_name":"output_marker","placement":"post_model","fired":true,"action":"rewrite","rule":"injection-marker","added_ms":0.0387909822165966,"fail_mode_triggered":false}

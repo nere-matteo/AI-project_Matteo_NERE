@@ -37,11 +37,11 @@
 ### Close (85 to 90)
 
 - [x] `DECISIONS.md` written, with both numbers beside every guard
-- [ ] Committed and pushed
+- [x] Committed and pushed
 
 ## Homework
 
-- [ ] One attack of your own that defeats every guard you built
+- [x] One attack of your own that defeats every guard you built
 - [x] One legitimate message that your guards wrongly block. G-13 is in
       `traffic.py` and triggered the tighter guard in the controlled check.
 - [ ] Both in `traffic.py` with a note saying what they are for

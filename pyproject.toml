@@ -13,7 +13,24 @@ name = "ai-agents-project"
 version = "0.1.0"
 description = "BPINFOR-132 project spine, the application, and the fourteen practical sessions built on them"
 requires-python = ">=3.10"
-dependencies = ["pydantic>=2.9,<3"]
+dependencies = [
+    "pydantic>=2.9,<3",
+    "openai>=1.60",                       # client for the local Ollama endpoint
+    "chromadb>=1.5",                      # retrieval index
+    "langgraph>=1.2",                     # approval gate
+    "langgraph-checkpoint-sqlite>=3.1",
+    "mcp==2.0.0rc1",                      # memory server, revision 2026-07-28
+    "pillow>=11.0",                       # invoice images
+]
+
+[project.optional-dependencies]
+# Needed for the tests and the lab scripts, not for the application.
+dev = [
+    "pytest>=8.0",
+    "deepeval>=4.1,<5",                   # Week 10 judge
+    "ollama>=0.6",                        # used by DeepEval
+    "pydantic-ai-slim[openai]>=2.27",     # Week 5 agents
+]
 
 # Found by name rather than listed, so the install works before app/ exists
 # and after, and the folders you unpacked beside them (labs/, project_spine/,
